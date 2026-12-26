@@ -21,6 +21,20 @@
 - 暂停时，另拒绝 `dwm.exe` 与 Argus 特权服务。
 - Windows 冻结的进程（`PROCESS_EXTENDED_BASIC_INFORMATION` 的 `IsFrozen`，如后台的应用包），暂停与恢复两个方向都拒绝。
 
+### 由 AI 客户端请求的结束
+
+`ending.rs` 供 `argus --mcp` 结束用户同意的进程，不与 `actions::terminate` 共用判断，任何一项无法读取时拒绝。`EndTarget` 从首次核对到结束持有同一个句柄，条件如下：
+
+- PID、创建时间与映像路径与请求时一致，进程仍在运行。
+- 不是关键进程，映像不在 Windows 文件夹中，也不是桌面外壳。
+- 与调用进程属于同一用户、同一会话，且未提升。
+- 不是 Argus 的程序。
+- 不是发起请求的客户端、它的上级进程或它启动的进程。
+
+客户端由桥接进程沿父进程向上查找：父进程须仍在运行且不晚于子进程启动，跳过 cmd、PowerShell 等启动器，到桌面外壳为止。找不到客户端时拒绝请求。
+
+结束后至多等待 2 秒，仍未退出时返回“正在退出”。
+
 ### 可用的核心
 
 `set_cores` 按 `CoreChange` 更改进程的默认 CPU 集（`SetProcessDefaultCpuSets`）与相关性，返回更改后回读的 `CoreLimits`。`CoreChange` 中未列出的一项保持不变，列出但为空的一项取消限制。核心以“每个处理器组一个掩码”表示（`Processors`），空值表示不限制。
